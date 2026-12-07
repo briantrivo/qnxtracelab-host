@@ -3,6 +3,7 @@
 Built for **QNX Global Hackathon** (`https://qnx.devpost.com/`, **$50,000 USD**, Category: **Developer Tooling & Host Tools**, completely distinct from `QNXGuard` *Automotive & Mobility* and `PulseRTOS-Med` *Robotics & Medical*).
 
 - **Live Browser Host Profiler (GitHub Pages):** https://briantrivo.github.io/qnxtracelab-host/
+- **Public 1080p Demo Video (YouTube):** https://youtu.be/y4nxPvpZqmA
 - **GitHub Repository:** https://github.com/briantrivo/qnxtracelab-host
 - **License:** MIT
 
