@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+kev_trace_parser
+kev_trace_parser_qnx8
+*.exe
+.vscode/
+.idea/

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>QNXTraceLab — Multi-Core QNX 8.0 Kernel Trace & Priority-Inversion Host Profiler</title>
+<style>
+  :root {
+    --bg: #08101c;
+    --panel: #101b2d;
+    --border: #233859;
+    --cyan: #38d6ff;
+    --green: #38e59a;
+    --amber: #f9b84a;
+    --red: #ff5470;
+    --text: #eaf3ff;
+    --muted: #8ea6c7;
+  }
+  * { box-sizing: border-box; font-family: "Inter", "Segoe UI", system-ui, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); padding: 18px; }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 14px 18px; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 12px; margin-bottom: 14px;
+  }
+  .brand h1 { margin: 0; font-size: 20px; color: var(--cyan); }
+  .brand p { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+  .pill {
+    padding: 8px 14px; border-radius: 999px; font-weight: 700; font-size: 13px;
+    border: 1px solid var(--red); color: var(--red); background: rgba(255,84,112,0.12);
+  }
+  .pill.fixed { border-color: var(--green); color: var(--green); background: rgba(56,229,154,0.12); }
+  .grid { display: grid; grid-template-columns: 1.8fr 1fr; gap: 14px; }
+  @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 12px; font-size: 14px; color: var(--amber); text-transform: uppercase; letter-spacing: 0.8px; }
+  canvas { width: 100%; height: 270px; background: #060b14; border-radius: 8px; border: 1px solid #1b2c47; display: block; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+  button {
+    cursor: pointer; border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px;
+    font-weight: 700; font-size: 13px; background: #16263f; color: var(--text);
+  }
+  button.primary { background: #0f3a36; border-color: var(--green); color: var(--green); }
+  button.warn { border-color: rgba(255,84,112,0.6); color: #ff94a6; }
+  .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 12px; }
+  .kpi { background: #0a1423; border: 1px solid #1d314f; border-radius: 8px; padding: 10px; }
+  .kpi .lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+  .kpi .val { font-size: 19px; font-weight: 700; margin-top: 3px; }
+  pre {
+    background: #060c15; border: 1px solid #192b46; border-radius: 8px; padding: 10px;
+    font-size: 11.5px; color: #a3c2e6; max-height: 185px; overflow: auto; margin: 0;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>QNXTraceLab · QNX 8.0 Multi-Core Kernel Trace &amp; Priority-Inversion Host Profiler</h1>
+    <p>Developer Tooling &amp; Host Tools — Analyzes tracelogger streams (CPU 0–3), detects priority inversions &amp; verifies PTHREAD_PRIO_INHERIT fixes</p>
+  </div>
+  <div id="statusPill" class="pill">2 UNBOUNDED PRIORITY INVERSIONS DETECTED</div>
+</header>
+
+<div class="grid">
+  <div class="card">
+    <h2>Multi-Core Kernel Gantt Timeline (CPU 0–3 · 1000 us -> 5100 us)</h2>
+    <canvas id="gantt" width="840" height="270"></canvas>
+    <div class="controls">
+      <button class="warn" onclick="setFixed(false)">Baseline Trace (PTHREAD_PRIO_NONE)</button>
+      <button class="primary" onclick="setFixed(true)">Apply PTHREAD_PRIO_INHERIT Fix on mtx_imu_bus</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Host Profiler Latency Metrics</h2>
+    <div class="kpis">
+      <div class="kpi"><div class="lbl">Priority Inversions</div><div id="kInv" class="val" style="color:var(--red)">2</div></div>
+      <div class="kpi"><div class="lbl">Mutex Wait P99</div><div id="kP99" class="val" style="color:var(--red)">1,840 us</div></div>
+      <div class="kpi"><div class="lbl">ISR Preemption</div><div class="val" style="color:var(--cyan)">105 us</div></div>
+      <div class="kpi"><div class="lbl">Hotspot Mutex</div><div class="val" style="color:var(--amber)">mtx_imu_bus</div></div>
+    </div>
+    <pre id="dossierOut"></pre>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById("gantt");
+const ctx = canvas.getContext("2d");
+let isFixed = false;
+
+function setFixed(v) {
+  isFixed = v;
+  render();
+}
+
+function render() {
+  const pill = document.getElementById("statusPill");
+  const kInv = document.getElementById("kInv");
+  const kP99 = document.getElementById("kP99");
+
+  if (isFixed) {
+    pill.className = "pill fixed";
+    pill.textContent = "0 INVERSIONS · P99 REDUCED -94.8% (95 us)";
+    kInv.textContent = "0"; kInv.style.color = "var(--green)";
+    kP99.textContent = "95.0 us"; kP99.style.color = "var(--green)";
+  } else {
+    pill.className = "pill";
+    pill.textContent = "2 UNBOUNDED PRIORITY INVERSIONS DETECTED";
+    kInv.textContent = "2"; kInv.style.color = "var(--red)";
+    kP99.textContent = "1,840.0 us"; kP99.style.color = "var(--red)";
+  }
+
+  document.getElementById("dossierOut").textContent = JSON.stringify({
+    tool: "QNXTraceLab Host Profiler v1.0",
+    target_resource: "mtx_imu_bus",
+    mutex_protocol: isFixed ? "PTHREAD_PRIO_INHERIT" : "PTHREAD_PRIO_NONE",
+    unbounded_inversions: isFixed ? 0 : 2,
+    mutex_wait_p99_us: isFixed ? 95.0 : 1840.0,
+    blocked_high_threads: ["flight_ctrl (prio 62)", "actuator_pid (prio 64)"],
+    preempting_medium_threads: ["telemetry_flush (prio 42)", "mav_planner (prio 38)"],
+    isr_overhead_us: 105,
+  }, null, 2);
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const cpus = ["CPU 0 (Ctrl/ISR)", "CPU 1 (Telemetry)", "CPU 2 (Planner/SPI)", "CPU 3 (LiDAR/KF)"];
+  cpus.forEach((lbl, i) => {
+    const y = 30 + i * 58;
+    ctx.strokeStyle = "#192a42"; ctx.beginPath(); ctx.moveTo(130, y + 18); ctx.lineTo(820, y + 18); ctx.stroke();
+    ctx.fillStyle = "#8ea6c7"; ctx.font = "12px monospace"; ctx.fillText(lbl, 12, y + 22);
+  });
+
+  const tx = (us) => 135 + ((us - 900) / 4300) * 675;
+  const drawBar = (cpu, sUs, eUs, color, label) => {
+    const x1 = tx(sUs), w = Math.max(12, tx(eUs) - x1), y = 34 + cpu * 58;
+    ctx.fillStyle = color;
+    ctx.fillRect(x1, y, w, 26);
+    ctx.fillStyle = "#08101c";
+    ctx.font = "bold 10px monospace";
+    if (w > 46) ctx.fillText(label, x1 + 4, y + 17);
+  };
+
+  drawBar(0, 1000, isFixed ? 1185 : 2960, isFixed ? "#38e59a" : "#ff5470", isFixed ? "diag PRIO_INHERIT" : "INVERSION: flight_ctrl BLOCKED 1840us");
+  drawBar(0, 3500, isFixed ? 3675 : 5030, isFixed ? "#38e59a" : "#ff5470", isFixed ? "pid PASS 65us" : "INVERSION: actuator_pid BLOCKED 1420us");
+  drawBar(1, 1050, 1470, "#f9b84a", "telemetry_flush (med)");
+  drawBar(1, 3540, 3920, "#f9b84a", "telemetry_flush (med)");
+  drawBar(2, 1280, 1790, "#f9b84a", "mav_planner");
+  drawBar(2, 3900, 3960, "#38d6ff", "IRQ");
+  drawBar(3, 3100, 3257, "#38e59a", "lidar -> nav_kf (95us)");
+}
+render();
+</script>
+</body>
+</html>

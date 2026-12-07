@@ -1,0 +1,15 @@
+timestamp_us,cpu,thread,priority,event_type,resource,duration_us,protocol
+1000,0,diag_logger,12,MUTEX_LOCK,mtx_imu_bus,25,NONE
+1050,1,telemetry_flush,42,THREAD_RUN,cpu_slice,420,NONE
+1120,0,flight_ctrl,62,MUTEX_BLOCK,mtx_imu_bus,1840,NONE
+1280,2,mav_planner,38,THREAD_RUN,cpu_slice,510,NONE
+1490,0,irq_can0,255,ISR_ENTER,can_rx,60,NONE
+2960,0,diag_logger,12,MUTEX_UNLOCK,mtx_imu_bus,15,NONE
+3100,3,lidar_worker,20,MUTEX_LOCK,mtx_pointcloud,18,NONE
+3150,3,nav_kf,55,MUTEX_BLOCK,mtx_pointcloud,95,NONE
+3245,3,lidar_worker,20,MUTEX_UNLOCK,mtx_pointcloud,12,NONE
+3500,0,diag_logger,12,MUTEX_LOCK,mtx_imu_bus,22,NONE
+3540,1,telemetry_flush,44,THREAD_RUN,cpu_slice,380,NONE
+3610,0,actuator_pid,64,MUTEX_BLOCK,mtx_imu_bus,1420,NONE
+3900,2,irq_spi1,254,ISR_ENTER,imu_spi,45,NONE
+5030,0,diag_logger,12,MUTEX_UNLOCK,mtx_imu_bus,15,NONE
